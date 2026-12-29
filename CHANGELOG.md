@@ -8,6 +8,10 @@
 
 - Added a sandbox option to read skill books for levels your character has already passed. It's off by default. Turn it on if you use a mod that rewards you for finishing those books, such as Exp Recovery. Your current XP bonus for the skill stays as it is.
 
+### Fixed
+
+- Fixed the pages read not going up on multiplayer servers when you hover over a skill book. This covers reading by hand too.
+
 ## 0.1.1 - 2026-12-29
 
 ### Changed

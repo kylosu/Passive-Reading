@@ -47,6 +47,15 @@ local function pagesReadIn(action, minutes)
 	return pageCount(action.item) * minutes * unitsPerMinute / maxTime
 end
 
+--- Book tooltips read the page count from the player's own copy of the character. On a server the game never updates
+--- that copy, not even for reading by hand, so the count would stay where it was when they joined.
+local function sharePageCount(player, item)
+	if not isServer() or item:getNumberOfPages() <= 0 then return end
+	local itemType = item:getFullType()
+	sendServerCommand(player, "PassiveReading", "pages",
+		{ player = player:getOnlineID(), itemType = itemType, pages = player:getAlreadyReadPages(itemType) })
+end
+
 -- Vanilla marks only the book as read, not the character. On a server that can leave a book finished by hand
 -- one page short, and its last page would be read again here.
 local vanillaComplete = ISReadABook.complete
@@ -55,6 +64,7 @@ function ISReadABook:complete()
 	if not self.forceStopped and self.item:getNumberOfPages() > 0 then
 		self.character:setAlreadyReadPages(self.item:getFullType(), self.item:getNumberOfPages())
 	end
+	sharePageCount(self.character, self.item)
 	return result
 end
 
@@ -75,10 +85,13 @@ local lastManualPage = {} -- server only: online ID -> world hours when they las
 
 local vanillaAnimEvent = ISReadABook.animEvent
 function ISReadABook:animEvent(event, parameter)
-	if event == "ReadAPage" and isServer() then
+	local turnedPage = event == "ReadAPage" and isServer()
+	if turnedPage then
 		lastManualPage[self.character:getOnlineID()] = getGameTime():getWorldAgeHours()
 	end
-	return vanillaAnimEvent(self, event, parameter)
+	local result = vanillaAnimEvent(self, event, parameter)
+	if turnedPage then sharePageCount(self.character, self.item) end
+	return result
 end
 
 local function isReadingByHand(player, worldHours)
@@ -217,6 +230,7 @@ local function read(player, minutes, speed)
 	item:setAlreadyReadPages(pagesRead)
 	if not isOutgrown(player, item) then ISReadABook.checkMultiplier(action) end
 	syncItemFields(player, item)
+	sharePageCount(player, item)
 	tellQuarter(player, item, pagesBefore, pagesRead, totalPages)
 end
 

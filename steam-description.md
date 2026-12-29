@@ -14,7 +14,7 @@ To pick a book yourself, mark it as a favourite. Your character switches to it a
 Books that are too hard are skipped until your skill catches up. Books below your level are skipped too, unless you turn on the setting for them. Novels, comics, newspapers and seed packets are left for you to read by hand.
 
 [h2]Progress[/h2]
-A message appears over your character when they start or finish something. Skill books also show one at 25%, 50% and 75%, and the XP bonus grows as they read, the same as in the normal game.
+Hover over a skill book to see how many pages your character has read. A message appears over your character when they start or finish something. Skill books also show one at 25%, 50% and 75%, and the XP bonus grows as they read, the same as in the normal game.
 
 Reading pauses while you sleep or read something by hand. It carries on in the dark. Characters with the Illiterate trait can't read this way.
 
