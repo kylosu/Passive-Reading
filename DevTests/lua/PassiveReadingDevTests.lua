@@ -246,3 +246,146 @@ ZomboidDevTests.batch {
 	spawn = { x = SPAWN_X, y = SPAWN_Y, z = 0 },
 	cases = { pageShots(1) },
 }
+
+------------------------------------------------------------------ Workshop cover
+
+local FRAME_MS, FRAMES = 100, 35
+
+-- The living room north of the spawn. Both shots are taken here, so they share a backdrop.
+local COVER_X, COVER_Y = 10696, 9393
+
+--- The room's own armchair stands in a corner behind a bookcase, so its twin goes in the open.
+local function placeArmchair(x, y)
+	local seating, sprite = SeatingManager.getInstance(), nil
+	for ox = -4, 4 do
+		for oy = -4, 4 do
+			local square = getCell():getGridSquare(COVER_X + ox, COVER_Y + oy, 0)
+			local objects = square and square:getRoom() and square:getObjects()
+			for i = 0, objects and objects:size() - 1 or -1 do
+				local object = objects:get(i)
+				if object:getSprite() and seating:getTilePositionCount(object) > 0
+						and tostring(seating:getFacingDirection(object)) == "S" then
+					sprite = sprite or object:getSprite():getName()
+				end
+			end
+		end
+	end
+	assert(sprite, "no armchair in the room")
+	local square = getCell():getGridSquare(x, y, 0)
+	local chair = IsoObject.new(square, sprite, "", false)
+	square:AddTileObject(chair)
+	square:RecalcProperties()
+	square:RecalcAllWithNeighbours(true)
+	Kit.onCleanup(function() square:transmitRemoveItemFromSquare(chair) end)
+	return chair
+end
+
+local function setTheScene()
+	Kit.wearOutfit()
+	getGameTime():setTimeOfDay(12)
+	getCore():setOptionPanCameraWhileAiming(false)
+	for _ = 1, 8 do getCore():doZoomScroll(0, -1) end
+	for _, window in ipairs({ getPlayerInventory(0), getPlayerLoot(0), getPlayerHotbar(0) }) do
+		window:setVisible(false)
+		Kit.onCleanup(function() window:setVisible(true) end)
+	end
+	getPlayer():getModData().PassiveReading = nil
+	getPlayer():setAlreadyReadPages(BOOK, 60)
+	return Kit.give(BOOK)
+end
+
+--- Swinging a bat at zombies while the 50% message shows. `offsets` says where the zombies start; he faces the first.
+local function fightShot(name, offsets)
+	return {
+		id = "cover-shots." .. name,
+		limit = 90,
+		steps = {
+			function() return Kit.teleport(COVER_X, COVER_Y, 0) end,
+			function()
+				setTheScene()
+				local bat = Kit.give("Base.BaseballBat")
+				getPlayer():setPrimaryHandItem(bat)
+				getPlayer():setSecondaryHandItem(bat)
+				return Wait.seconds(2)
+			end,
+			function(c)
+				c.state.messages = recordMessages()
+				getPlayer():setAlreadyReadPages(BOOK, 109)
+				return Wait.untilTrue(function()
+					return string.find(table.concat(c.state.messages, "|"), "50%", 1, true) ~= nil
+				end, 20)
+			end,
+			function(c)
+				c:check(not c.timedOut, "the 50% message appeared")
+				local player, zombies = getPlayer(), {}
+				for _, at in ipairs(offsets) do
+					local zombie = Kit.zombie(at[1], at[2])
+					zombie:setHealth(1000)
+					zombie:faceThisObject(player)
+					table.insert(zombies, zombie)
+				end
+				Kit.onCleanup(function() player:setIsAiming(false) end)
+				local start, frame, lastSwing = getTimestampMs(), 0, 0
+				Kit.listen("OnTick", function()
+					for _, zombie in ipairs(zombies) do
+						if not zombie:getTarget() then zombie:setTarget(player) end
+					end
+					player:faceThisObject(zombies[1])
+					player:setIsAiming(true)
+					if getTimestampMs() - lastSwing > 700 then
+						lastSwing = getTimestampMs()
+						player:DoAttack(1)
+					end
+				end)
+				return Wait.untilTrue(function()
+					if getTimestampMs() - start >= frame * FRAME_MS then
+						getCore():TakeFullScreenshot(string.format("%s-%02d.png", name, frame))
+						frame = frame + 1
+					end
+					return frame >= FRAMES
+				end, 30)
+			end,
+			function() return Wait.seconds(1) end,
+		},
+	}
+end
+
+--- Reading by hand in an armchair.
+local function chairShot()
+	return {
+		id = "cover-shots.chair",
+		limit = 90,
+		steps = {
+			function() return Kit.teleport(COVER_X, COVER_Y + 1, 0) end,
+			function(c)
+				c.state.book = setTheScene()
+				local chair = placeArmchair(COVER_X, COVER_Y)
+				ISWorldObjectContextMenu.onRest(chair, 0)
+				return Wait.untilTrue(function() return getPlayer():isSittingOnFurniture() end, 15)
+			end,
+			function(c)
+				c:check(not c.timedOut, "he sits down")
+				return Wait.seconds(2)
+			end,
+			function(c)
+				ISTimedActionQueue.add(ISReadABook:new(getPlayer(), c.state.book))
+				return Wait.seconds(3)
+			end,
+			function() return Kit.screenshot("chair-a") end,
+			function() return Wait.seconds(1) end,
+			function() return Kit.screenshot("chair-b") end,
+		},
+	}
+end
+
+-- Captures for the Workshop cover: pick the best swing. Not in runAll. The chair goes last, because he stays seated.
+ZomboidDevTests.batch {
+	id = "cover-shots",
+	sandbox = { Zombies = 6, DayLength = 1 },
+	spawn = { x = SPAWN_X, y = SPAWN_Y, z = 0 },
+	cases = {
+		fightShot("fight-right", { { 1, -1 }, { 2, -1 }, { -1, 1 } }),
+		fightShot("fight-front", { { 1, 0 }, { 1, -1 }, { -1, 0 } }),
+		chairShot(),
+	},
+}
