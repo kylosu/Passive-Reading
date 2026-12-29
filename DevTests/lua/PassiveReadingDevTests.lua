@@ -159,6 +159,113 @@ ZomboidDevTests.batch {
 				function(c) c:check(pages("Base.BookCooking1") > 0, "reading carries on afterwards") end,
 			},
 		},
+		{
+			id = "reading.unhappiness-slows-it-like-normal-reading",
+			steps = {
+				function(c)
+					local player = getPlayer()
+					Kit.onCleanup(function() player:getStats():set(CharacterStat.UNHAPPINESS, 0) end)
+					Kit.listen("OnTick", function() player:getStats():set(CharacterStat.UNHAPPINESS, 100) end)
+					return Wait.untilTrue(function() return player:getMoodles():getMoodleLevel(MoodleType.UNHAPPY) == 4 end, 10)
+				end,
+				function(c)
+					c:check(not c.timedOut, "as unhappy as possible")
+					Kit.give("Base.BookTailoring1")
+					return waitMinutes(c, 40)
+				end,
+				function(c)
+					local elapsed = worldMinutes() - c.state.waitStart
+					c:evidence("minutes", elapsed)
+					c:evidence("pages", pages("Base.BookTailoring1"))
+					c:near(elapsed / 2 * 0.5 / 2, pages("Base.BookTailoring1"), 1.5, "half of the usual passive speed")
+				end,
+			},
+		},
+		{
+			id = "reading.speed-setting",
+			steps = {
+				function(c)
+					Kit.onCleanup(function() SandboxVars.PassiveReading.Speed = 50 end)
+					SandboxVars.PassiveReading.Speed = 100
+					Kit.give("Base.BookElectrician1")
+					return waitMinutes(c, 20)
+				end,
+				function(c)
+					local elapsed = worldMinutes() - c.state.waitStart
+					c:near(elapsed / 2, pages("Base.BookElectrician1"), 1.5, "100% is the speed of normal reading")
+				end,
+			},
+		},
+		{
+			id = "reading.leaves-seed-packets-alone",
+			steps = {
+				function(c)
+					c.state.messages = recordMessages()
+					c.state.season = Kit.give("Base.CarrotBagSeed2"):getLearnedRecipes():get(0)
+					c:check(not getPlayer():getKnownRecipes():contains(c.state.season), "growing season unknown at first")
+					return waitMinutes(c, 10)
+				end,
+				function(c)
+					c:check(not getPlayer():getKnownRecipes():contains(c.state.season), "growing season still unknown")
+					c:equal(0, #c.state.messages, "no messages")
+				end,
+			},
+		},
+		{
+			id = "reading.know-all-recipes-skips-magazines",
+			steps = {
+				function(c)
+					local player = getPlayer()
+					Kit.onCleanup(function() player:setKnowAllRecipes(false) end)
+					player:setKnowAllRecipes(true)
+					Kit.give("Base.CookingMag2")
+					Kit.give("Base.BookMechanic1")
+					return waitMinutes(c, 10)
+				end,
+				function(c) c:check(pages("Base.BookMechanic1") > 0, "the skill book is read instead") end,
+			},
+		},
+		{
+			id = "reading.schematics-of-one-type",
+			steps = {
+				function(c)
+					for _, recipe in ipairs({ "PassiveReadingTestA", "PassiveReadingTestB" }) do
+						Kit.give("Base.ArmorSchematic"):getModData().learnedRecipe = recipe
+					end
+					local known = getPlayer():getKnownRecipes()
+					Kit.onCleanup(function() known:remove("PassiveReadingTestA") known:remove("PassiveReadingTestB") end)
+					return Wait.untilTrue(function()
+						return known:contains("PassiveReadingTestA") and known:contains("PassiveReadingTestB")
+					end, 50)
+				end,
+				function(c) c:check(not c.timedOut, "both recipes are learned") end,
+			},
+		},
+		{
+			id = "reading.illiterate",
+			steps = {
+				function(c)
+					Kit.addTrait(CharacterTrait.ILLITERATE)
+					Kit.give("Base.BookFirstAid1")
+					return waitMinutes(c, 10)
+				end,
+				function(c) c:equal(0, pages("Base.BookFirstAid1"), "nothing is read") end,
+			},
+		},
+		{
+			-- On a server a book finished by hand can leave the character a page short.
+			id = "reading.finishing-by-hand-counts-every-page",
+			steps = {
+				function(c)
+					Kit.onCleanup(function() SandboxVars.PassiveReading.Enabled = true end)
+					SandboxVars.PassiveReading.Enabled = false
+					local book = Kit.give("Base.BookTrapping1")
+					getPlayer():setAlreadyReadPages("Base.BookTrapping1", 219)
+					ISReadABook:new(getPlayer(), book):complete()
+					c:equal(220, pages("Base.BookTrapping1"), "the character has read the whole book")
+				end,
+			},
+		},
 	},
 }
 

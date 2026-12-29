@@ -10,14 +10,14 @@ Your character reads the skill books and recipe magazines they carry while you d
 
 ## What gets read
 
-Your character reads one item at a time from the inventory and the bags in it, whenever they're awake and not reading by hand. The order is:
+Your character reads one item at a time from the inventory and the bags in it, whenever they're awake and not reading by hand, even in the dark. The order is:
 
 1. Favourited items
 2. Whatever they're already reading
 3. Recipe magazines
 4. The lowest-level skill book they can use
 
-Books above their level are skipped. Novels, comics and newspapers are never read this way, and characters with the Illiterate trait can't read this way.
+Books above their level are skipped. Novels, comics, newspapers and seed packets are never read this way, and characters with the Illiterate trait can't read this way.
 
 ## Settings
 
@@ -28,7 +28,7 @@ The **Passive Reading** page in the sandbox options has two settings:
 | Read while doing other things | On | Turns the mod on or off |
 | Reading speed (percent) | 50 | Speed compared with reading by hand, from 1 to 1000 |
 
-Reading time, level limits, traits and XP multipliers come from the game's own `ISReadABook` action, so mods that change its reading time affect this one too. In multiplayer, the server keeps each player's progress.
+Reading time, level limits, traits, the slowdown from unhappiness or drink, and XP multipliers come from the game's own `ISReadABook` action, so mods that change its reading time affect this one too. In multiplayer, the server keeps each player's progress.
 
 ## License
 

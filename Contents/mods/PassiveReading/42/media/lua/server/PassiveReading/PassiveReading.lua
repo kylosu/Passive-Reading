@@ -4,13 +4,14 @@
 
 require "TimedActions/ISReadABook"
 
+------------------------------------------------------------------ vanilla's reading rules
+
 -- Vanilla gives anything without page numbers the reading time of five pages.
 local PAGES_WHEN_UNNUMBERED = 5
 
-local lastWorldHours = nil
-local lastManualPage = {} -- server only: online ID -> world hours when they last turned a page by hand
-
------------------------------------------------------------------- what can be read
+local function pageCount(item)
+	return item:getNumberOfPages() > 0 and item:getNumberOfPages() or PAGES_WHEN_UNNUMBERED
+end
 
 local function isUsefulSkillBook(player, item)
 	local skill = SkillBook[item:getSkillTrained()]
@@ -21,18 +22,64 @@ local function isUsefulSkillBook(player, item)
 		and player:getAlreadyReadPages(item:getFullType()) < item:getNumberOfPages()
 end
 
---- Looks at the list of known recipes itself, because isRecipeKnown() says yes to everything when the
---- sandbox shows recipes you haven't learned.
+--- Asks the same question as learnRecipe(), so an item it refuses to teach from isn't read over and over.
+--- The true ignores the sandbox option that shows recipes you haven't learned.
 local function teachesNewRecipe(player, item)
-	local known = player:getKnownRecipes()
 	local single = item:hasModData() and item:getModData().learnedRecipe
-	if single and not known:contains(single) then return true end
+	if single and not player:isRecipeKnown(single, true) then return true end
 	local recipes = item:getLearnedRecipes()
-	return recipes ~= nil and not recipes:isEmpty() and not known:containsAll(recipes)
+	for i = 0, recipes and recipes:size() - 1 or -1 do
+		if not player:isRecipeKnown(recipes:get(i), true) then return true end
+	end
+	return false
 end
+
+local function pagesReadIn(action, minutes)
+	-- Vanilla slows unhappy and drunk characters only when an action starts, and this one never does.
+	local maxTime = action:adjustMaxTime(action.maxTime)
+	-- An action lasts maxTime units, and one in-game minute is this many of them.
+	local unitsPerMinute = 2 * getGameTime():getMinutesPerDay()
+	return pageCount(action.item) * minutes * unitsPerMinute / maxTime
+end
+
+-- Vanilla marks only the book as read, not the character. On a server that can leave a book finished by hand
+-- one page short, and its last page would be read again here.
+local vanillaComplete = ISReadABook.complete
+function ISReadABook:complete()
+	local result = vanillaComplete(self)
+	if not self.forceStopped and self.item:getNumberOfPages() > 0 then
+		self.character:setAlreadyReadPages(self.item:getFullType(), self.item:getNumberOfPages())
+	end
+	return result
+end
+
+------------------------------------------------------------------ reading by hand
+
+-- The game tells only the client that a player is reading, so the server watches for turned pages instead.
+local lastManualPage = {} -- server only: online ID -> world hours when they last turned a page by hand
+
+local vanillaAnimEvent = ISReadABook.animEvent
+function ISReadABook:animEvent(event, parameter)
+	if event == "ReadAPage" and isServer() then
+		lastManualPage[self.character:getOnlineID()] = getGameTime():getWorldAgeHours()
+	end
+	return vanillaAnimEvent(self, event, parameter)
+end
+
+local function isReadingByHand(player, worldHours)
+	if not isServer() then return player:isReading() end
+	local last = lastManualPage[player:getOnlineID()]
+	if not last then return false end
+	local minutesPerPage = getSandboxOptions():getOptionByName("MinutesPerPage"):getValue()
+	return (worldHours - last) * 60 < math.max(10, minutesPerPage * 2)
+end
+
+------------------------------------------------------------------ what to read
 
 local function canRead(player, item)
 	if not instanceof(item, "Literature") or item:hasTag(ItemTag.CONSUME_ON_READ) then return false end
+	-- Seed packets, which teach a growing season. Flyers, newspapers and photos have this tag too.
+	if item:hasTag(ItemTag.FAST_READ) then return false end
 	-- Flyers and newspapers open a window when they're finished, so they stay a manual read.
 	if item:hasModData() and item:getModData().printMedia then return false end
 	if SkillBook[item:getSkillTrained()] then return isUsefulSkillBook(player, item) end
@@ -64,6 +111,30 @@ local function chooseItem(player, currentKey)
 	return best
 end
 
+------------------------------------------------------------------ progress
+
+-- Whole pages are kept by the game. The rest is in the player's mod data: parts of a page, progress through
+-- magazines and what is being read now.
+local serverStates = {} -- server only: player -> the table in their mod data
+
+--- A client that sends its mod data replaces the server's copy, so the server holds on to its table and puts it back.
+local function readingState(player)
+	local data = player:getModData()
+	local state = serverStates[player] or data.PassiveReading or { progress = {} }
+	data.PassiveReading = state
+	if isServer() then serverStates[player] = state end
+	return state
+end
+
+local function forgetPlayersWhoLeft(players)
+	local present = {}
+	for i = 0, players:size() - 1 do
+		local player = players:get(i)
+		present[player] = serverStates[player]
+	end
+	serverStates = present
+end
+
 ------------------------------------------------------------------ reading
 
 local function tell(player, textKey, item, detail)
@@ -86,10 +157,7 @@ local function finish(player, action, state, key)
 end
 
 local function read(player, minutes, speed)
-	local data = player:getModData()
-	data.PassiveReading = data.PassiveReading or { progress = {} }
-	local state = data.PassiveReading
-
+	local state = readingState(player)
 	local item = chooseItem(player, state.current)
 	if not item then
 		state.current = nil
@@ -102,13 +170,10 @@ local function read(player, minutes, speed)
 	end
 
 	local action = ISReadABook:new(player, item)
-	local numbered = item:getNumberOfPages() > 0
-	local totalPages = numbered and item:getNumberOfPages() or PAGES_WHEN_UNNUMBERED
-	-- An action lasts maxTime units, and one in-game minute is this many of them.
-	local unitsPerMinute = 2 * getGameTime():getMinutesPerDay()
-	local pages = (state.progress[key] or 0) + totalPages * minutes * speed * unitsPerMinute / action.maxTime
+	local totalPages = pageCount(item)
+	local pages = (state.progress[key] or 0) + pagesReadIn(action, minutes) * speed
 
-	if not numbered then
+	if item:getNumberOfPages() <= 0 then
 		if pages >= totalPages then
 			finish(player, action, state, key)
 		else
@@ -125,8 +190,6 @@ local function read(player, minutes, speed)
 	local pagesBefore = player:getAlreadyReadPages(item:getFullType())
 	local pagesRead = pagesBefore + wholePages
 	if pagesRead >= totalPages then
-		-- complete() marks only the book as read. Without this the last pages would be read again forever.
-		player:setAlreadyReadPages(item:getFullType(), totalPages)
 		finish(player, action, state, key)
 		return
 	end
@@ -139,13 +202,7 @@ end
 
 ------------------------------------------------------------------ when to read
 
-local function isReadingByHand(player, worldHours)
-	if not isServer() then return player:isReading() end
-	local last = lastManualPage[player:getOnlineID()]
-	if not last then return false end
-	local minutesPerPage = getSandboxOptions():getOptionByName("MinutesPerPage"):getValue()
-	return (worldHours - last) * 60 < math.max(10, minutesPerPage * 2)
-end
+local lastWorldHours = nil
 
 local function update(player, minutes, speed, worldHours)
 	if not player or player:isDead() or player:isAsleep() then return end
@@ -166,6 +223,7 @@ local function everyOneMinute()
 
 	if isServer() then
 		local players = getOnlinePlayers()
+		forgetPlayersWhoLeft(players)
 		for i = 0, players:size() - 1 do
 			update(players:get(i), minutes, speed, worldHours)
 		end
@@ -174,15 +232,6 @@ local function everyOneMinute()
 			update(getSpecificPlayer(i), minutes, speed, worldHours)
 		end
 	end
-end
-
--- The game tells only the client that a player is reading, so the server watches for turned pages instead.
-local vanillaAnimEvent = ISReadABook.animEvent
-function ISReadABook:animEvent(event, parameter)
-	if event == "ReadAPage" and isServer() then
-		lastManualPage[self.character:getOnlineID()] = getGameTime():getWorldAgeHours()
-	end
-	return vanillaAnimEvent(self, event, parameter)
 end
 
 Events.EveryOneMinute.Add(everyOneMinute)

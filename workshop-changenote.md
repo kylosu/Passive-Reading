@@ -1,1 +1,1 @@
-First release. Your character reads the skill books and recipe magazines they carry while you do other things, at 50% of normal reading speed by default.
+Unhappy and drunk characters now read more slowly, as they do by hand. Seed packets are left alone. Recipe magazines no longer repeat with the Know All Recipes cheat on. Includes two fixes for multiplayer servers.

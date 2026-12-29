@@ -2,6 +2,22 @@
 
 <!-- Agent read route: read only the newest relevant release; locate older versions by searching `^## ` headings. -->
 
+## 0.1.1 - 2026-12-29
+
+### Changed
+
+- Stopped reading seed packets. They skipped ahead of skill books and filled the screen with messages.
+
+### Fixed
+
+- Fixed reading speed for unhappy and drunk characters. They now slow down as much as they do when reading by hand.
+- Fixed recipe magazines being read over and over while the Know All Recipes cheat is on.
+- Fixed two likely problems on multiplayer servers: losing your place in a magazine, and reading the last page again after finishing a book by hand.
+
+### Internal
+
+- Grouped the code that depends on the game's `ISReadABook` action.
+
 ## 0.1.0 - 2026-12-29
 
 ### Added
