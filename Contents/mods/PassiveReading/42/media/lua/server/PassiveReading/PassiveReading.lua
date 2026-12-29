@@ -13,12 +13,17 @@ local function pageCount(item)
 	return item:getNumberOfPages() > 0 and item:getNumberOfPages() or PAGES_WHEN_UNNUMBERED
 end
 
+--- True for a skill book whose levels the player has already passed.
+local function isOutgrown(player, item)
+	local skill = SkillBook[item:getSkillTrained()]
+	return skill ~= nil and item:getMaxLevelTrained() < player:getPerkLevel(skill.perk) + 1
+end
+
 local function isUsefulSkillBook(player, item)
 	local skill = SkillBook[item:getSkillTrained()]
 	if not skill or item:getNumberOfPages() <= 0 then return false end
-	local nextLevel = player:getPerkLevel(skill.perk) + 1
-	return item:getLvlSkillTrained() <= nextLevel
-		and item:getMaxLevelTrained() >= nextLevel
+	return item:getLvlSkillTrained() <= player:getPerkLevel(skill.perk) + 1
+		and (SandboxVars.PassiveReading.ReadOutgrown or not isOutgrown(player, item))
 		and player:getAlreadyReadPages(item:getFullType()) < item:getNumberOfPages()
 end
 
@@ -51,6 +56,16 @@ function ISReadABook:complete()
 		self.character:setAlreadyReadPages(self.item:getFullType(), self.item:getNumberOfPages())
 	end
 	return result
+end
+
+--- The game keeps one XP multiplier per skill, and complete() always replaces it. An outgrown book would swap the
+--- bonus from a higher book for one the player can't use. Other mods still see the book being finished.
+local function completeKeepingMultiplier(action)
+	local vanillaAddXpMultiplier = addXpMultiplier
+	addXpMultiplier = function() end
+	local ok, err = pcall(action.complete, action)
+	addXpMultiplier = vanillaAddXpMultiplier
+	if not ok then error(err) end
 end
 
 ------------------------------------------------------------------ reading by hand
@@ -92,10 +107,11 @@ local function progressKey(item)
 end
 
 --- Lowest goes first: favourites, then whatever is already being read, then recipes because they're quick,
---- then the easiest skill book.
-local function readingOrder(item, currentKey)
+--- then the easiest skill book. Outgrown books wait until nothing else is left.
+local function readingOrder(player, item, currentKey)
 	local order = SkillBook[item:getSkillTrained()] and item:getLvlSkillTrained() or 0
 	if progressKey(item) ~= currentKey then order = order + 100 end
+	if isOutgrown(player, item) then order = order + 200 end
 	if not item:isFavorite() then order = order + 1000 end
 	return order
 end
@@ -105,7 +121,7 @@ local function chooseItem(player, currentKey)
 	local best, bestOrder = nil, nil
 	for i = 0, items:size() - 1 do
 		local item = items:get(i)
-		local order = readingOrder(item, currentKey)
+		local order = readingOrder(player, item, currentKey)
 		if not best or order < bestOrder then best, bestOrder = item, order end
 	end
 	return best
@@ -152,7 +168,11 @@ end
 local function finish(player, action, state, key)
 	state.progress[key] = nil
 	state.current = nil
-	action:complete()
+	if isOutgrown(player, action.item) then
+		completeKeepingMultiplier(action)
+	else
+		action:complete()
+	end
 	tell(player, "IGUI_PassiveReading_Finished", action.item, "")
 end
 
@@ -195,7 +215,7 @@ local function read(player, minutes, speed)
 	end
 	player:setAlreadyReadPages(item:getFullType(), pagesRead)
 	item:setAlreadyReadPages(pagesRead)
-	ISReadABook.checkMultiplier(action)
+	if not isOutgrown(player, item) then ISReadABook.checkMultiplier(action) end
 	syncItemFields(player, item)
 	tellQuarter(player, item, pagesBefore, pagesRead, totalPages)
 end

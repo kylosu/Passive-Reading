@@ -11,3 +11,9 @@ option PassiveReading.Speed
 	type = integer, min = 1, max = 1000, default = 50,
 	page = PassiveReading, translation = PassiveReading_Speed,
 }
+
+option PassiveReading.ReadOutgrown
+{
+	type = boolean, default = false,
+	page = PassiveReading, translation = PassiveReading_ReadOutgrown,
+}

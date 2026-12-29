@@ -2,6 +2,12 @@
 
 <!-- Agent read route: read only the newest relevant release; locate older versions by searching `^## ` headings. -->
 
+## 0.2.0 - 2026-12-29
+
+### Added
+
+- Added a sandbox option to read skill books for levels your character has already passed. It's off by default. Turn it on if you use a mod that rewards you for finishing those books, such as Exp Recovery. Your current XP bonus for the skill stays as it is.
+
 ## 0.1.1 - 2026-12-29
 
 ### Changed

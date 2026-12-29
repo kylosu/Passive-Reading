@@ -2,7 +2,7 @@ Your skill books read themselves while you get on with surviving.
 
 Skill books normally cost hours of sitting still. With this mod, your character reads the ones they carry while you loot, craft, drive or fight. It's slower than sitting down to read, so doing it by hand is still the quick way.
 
-[b]Mod version:[/b] 0.1.1
+[b]Mod version:[/b] 0.2.0
 [b]Game versions:[/b] Project Zomboid Build 42 (42.23.0 or later)
 [b]Languages:[/b] English
 
@@ -11,7 +11,7 @@ Carry skill books or recipe magazines in your inventory or in a bag you have on 
 
 To pick a book yourself, mark it as a favourite. Your character switches to it and keeps their place in the old one.
 
-Books that are too hard are skipped until your skill catches up. Novels, comics, newspapers and seed packets are left for you to read by hand.
+Books that are too hard are skipped until your skill catches up. Books below your level are skipped too, unless you turn on the setting for them. Novels, comics, newspapers and seed packets are left for you to read by hand.
 
 [h2]Progress[/h2]
 A message appears over your character when they start or finish something. Skill books also show one at 25%, 50% and 75%, and the XP bonus grows as they read, the same as in the normal game.
@@ -20,6 +20,8 @@ Reading pauses while you sleep or read something by hand. It carries on in the d
 
 [h2]Settings[/h2]
 When you set up a world, the [b]Passive Reading[/b] page in the sandbox options turns the mod on or off and sets the reading speed. The default is 50% of normal reading speed, which is about 15 waking hours for a 220-page book.
+
+There's also a setting to read skill books for levels you've already passed. It's off by default. Turn it on if you use a mod that rewards you for finishing them, such as Exp Recovery.
 
 [h2]Compatibility[/h2]
 [list]

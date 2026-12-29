@@ -23,6 +23,19 @@ local function recordMessages()
 	return messages
 end
 
+--- Past the levels that the first aiming book trains.
+local function outgrowAimingBook()
+	local player = getPlayer()
+	Kit.onCleanup(function() player:setPerkLevelDebug(Perks.Aiming, 0) end)
+	player:setPerkLevelDebug(Perks.Aiming, 3)
+	player:getModData().PassiveReading = nil
+end
+
+local function readOutgrownBooks()
+	Kit.onCleanup(function() SandboxVars.PassiveReading.ReadOutgrown = false end)
+	SandboxVars.PassiveReading.ReadOutgrown = true
+end
+
 ZomboidDevTests.batch {
 	id = "reading",
 	sandbox = { Zombies = 6, DayLength = 1 },
@@ -253,6 +266,42 @@ ZomboidDevTests.batch {
 			},
 		},
 		{
+			id = "reading.outgrown-book-is-skipped-by-default",
+			steps = {
+				function(c)
+					outgrowAimingBook()
+					Kit.give("Base.BookAiming1"):setFavorite(true)
+					return waitMinutes(c, 10)
+				end,
+				function(c) c:equal(0, pages("Base.BookAiming1"), "nothing is read, even as a favourite") end,
+			},
+		},
+		{
+			id = "reading.outgrown-book-when-switched-on",
+			steps = {
+				function(c)
+					outgrowAimingBook()
+					readOutgrownBooks()
+					-- Less than the outgrown book's own bonus, so either way of replacing it would show.
+					getPlayer():getXp():addXpMultiplier(Perks.Aiming, 0.5, 3, 4)
+					getPlayer():setAlreadyReadPages("Base.BookAiming1", 212)
+					c.state.outgrown = Kit.give("Base.BookAiming1")
+					Kit.give("Base.BookMasonry1")
+					return waitMinutes(c, 10)
+				end,
+				function(c)
+					c:equal(212, pages("Base.BookAiming1"), "the outgrown book waits")
+					c:check(pages("Base.BookMasonry1") > 0, "for the one that still helps")
+					c.state.outgrown:setFavorite(true)
+					return Wait.untilTrue(function() return pages("Base.BookAiming1") == 220 end, 40)
+				end,
+				function(c)
+					c:check(not c.timedOut, "as a favourite it is read to the end")
+					c:near(0.5, getPlayer():getXp():getMultiplier(Perks.Aiming), 0.01, "the bonus from the higher book is kept")
+				end,
+			},
+		},
+		{
 			-- On a server a book finished by hand can leave the character a page short.
 			id = "reading.finishing-by-hand-counts-every-page",
 			steps = {
@@ -263,6 +312,33 @@ ZomboidDevTests.batch {
 					getPlayer():setAlreadyReadPages("Base.BookTrapping1", 219)
 					ISReadABook:new(getPlayer(), book):complete()
 					c:equal(220, pages("Base.BookTrapping1"), "the character has read the whole book")
+				end,
+			},
+		},
+	},
+}
+
+-- Exp Recovery saves XP missed without a book and pays it when the book is finished. Run with --set exp-recovery.
+ZomboidDevTests.batch {
+	id = "exp-recovery",
+	sandbox = { Zombies = 6, DayLength = 1 },
+	cases = {
+		{
+			id = "exp-recovery.pays-for-an-outgrown-book",
+			steps = {
+				function(c)
+					outgrowAimingBook()
+					readOutgrownBooks()
+					getPlayer():getModData().ExpRecovery = { Aiming = { 75, 0, 0, 0, 0 } }
+					getPlayer():setAlreadyReadPages("Base.BookAiming1", 217)
+					Kit.give("Base.BookAiming1")
+					c.state.xp = getPlayer():getXp():getXP(Perks.Aiming)
+					return Wait.untilTrue(function() return pages("Base.BookAiming1") == 220 end, 30)
+				end,
+				function(c)
+					c:check(not c.timedOut, "the book is finished")
+					c:near(75, getPlayer():getXp():getXP(Perks.Aiming) - c.state.xp, 0.1, "the saved XP is paid")
+					c:equal(0, getPlayer():getModData().ExpRecovery.Aiming[1], "and is no longer saved")
 				end,
 			},
 		},

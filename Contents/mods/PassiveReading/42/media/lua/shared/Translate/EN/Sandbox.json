@@ -3,5 +3,7 @@
     "Sandbox_PassiveReading_Enabled": "Read while doing other things",
     "Sandbox_PassiveReading_Enabled_tooltip": "While awake, characters read the skill books and recipe magazines they carry. Favourited items go first.",
     "Sandbox_PassiveReading_Speed": "Reading speed (percent)",
-    "Sandbox_PassiveReading_Speed_tooltip": "Compared with normal reading. 100 is the same speed."
+    "Sandbox_PassiveReading_Speed_tooltip": "Compared with normal reading. 100 is the same speed.",
+    "Sandbox_PassiveReading_ReadOutgrown": "Read skill books below your level",
+    "Sandbox_PassiveReading_ReadOutgrown_tooltip": "Characters also read skill books for levels they have already passed, after everything else. These give no XP bonus in the normal game. Turn this on if another mod rewards you for finishing them."
 }

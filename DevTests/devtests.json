@@ -2,7 +2,7 @@
   "modDir": "../Contents/mods/PassiveReading",
   "packageDir": "../Contents",
   "runAll": ["reading"],
-  "modSets": { "default": [] },
+  "modSets": { "default": [], "exp-recovery": ["ExpRecovery"] },
   "failOnModErrors": true,
   "allowedErrors": []
 }

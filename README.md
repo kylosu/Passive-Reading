@@ -16,17 +16,19 @@ Your character reads one item at a time from the inventory and the bags in it, w
 2. Whatever they're already reading
 3. Recipe magazines
 4. The lowest-level skill book they can use
+5. Skill books for levels they've already passed, if you turn that setting on
 
 Books above their level are skipped. Novels, comics, newspapers and seed packets are never read this way, and characters with the Illiterate trait can't read this way.
 
 ## Settings
 
-The **Passive Reading** page in the sandbox options has two settings:
+The **Passive Reading** page in the sandbox options has three settings:
 
 | Setting | Default | Effect |
 | --- | --- | --- |
 | Read while doing other things | On | Turns the mod on or off |
 | Reading speed (percent) | 50 | Speed compared with reading by hand, from 1 to 1000 |
+| Read skill books below your level | Off | Also reads skill books for levels your character has already passed. Use it with mods that reward you for finishing them, such as Exp Recovery |
 
 Reading time, level limits, traits, the slowdown from unhappiness or drink, and XP multipliers come from the game's own `ISReadABook` action, so mods that change its reading time affect this one too. In multiplayer, the server keeps each player's progress.
 
