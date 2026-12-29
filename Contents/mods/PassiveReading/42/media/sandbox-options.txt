@@ -1,0 +1,13 @@
+VERSION = 1,
+
+option PassiveReading.Enabled
+{
+	type = boolean, default = true,
+	page = PassiveReading, translation = PassiveReading_Enabled,
+}
+
+option PassiveReading.Speed
+{
+	type = integer, min = 1, max = 1000, default = 50,
+	page = PassiveReading, translation = PassiveReading_Speed,
+}

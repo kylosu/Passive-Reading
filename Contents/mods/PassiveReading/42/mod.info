@@ -1,0 +1,6 @@
+name=Passive Reading
+id=PassiveReading
+poster=poster.png
+description=Your character reads the skill books and recipe magazines they carry while you do other things. Slower than sitting down to read; set the speed in the sandbox options.
+modversion=0.1.0
+versionMin=42.23.0

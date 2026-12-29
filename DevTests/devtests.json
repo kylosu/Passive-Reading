@@ -1,0 +1,8 @@
+{
+  "modDir": "../Contents/mods/PassiveReading",
+  "packageDir": "../Contents",
+  "runAll": ["reading"],
+  "modSets": { "default": [] },
+  "failOnModErrors": true,
+  "allowedErrors": []
+}

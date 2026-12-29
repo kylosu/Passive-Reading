@@ -1,0 +1,7 @@
+{
+    "Sandbox_PassiveReading": "Passive Reading",
+    "Sandbox_PassiveReading_Enabled": "Read while doing other things",
+    "Sandbox_PassiveReading_Enabled_tooltip": "While awake, characters read the skill books and recipe magazines they carry. Favourited items go first.",
+    "Sandbox_PassiveReading_Speed": "Reading speed (percent)",
+    "Sandbox_PassiveReading_Speed_tooltip": "Compared with normal reading. 100 is the same speed."
+}

@@ -1,0 +1,5 @@
+{
+    "IGUI_PassiveReading_Started": "Reading %1",
+    "IGUI_PassiveReading_Progress": "%1: %2 read",
+    "IGUI_PassiveReading_Finished": "Finished %1"
+}
